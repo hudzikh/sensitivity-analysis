@@ -547,6 +547,44 @@ print(f'absolute difference = {diff[k]:.4f}')
 # Keep the conversion for Sobol analysis.
 
 # %%
+uncertain_names = ['log10_A', 'Ea', 'dH', 'dS', 'U', 'rho_cp']
+uncertain_idx = [problem['names'].index(name) for name in uncertain_names]
+
+problem6 = {
+    'num_vars': 6,
+    'names': uncertain_names,
+    'bounds': [problem['bounds'][i] for i in uncertain_idx],
+}
+
+sobol6_X = sobol_sample.sample(
+    problem6, 1024, calc_second_order=False, seed=2026
+)
+print('Six-input Sobol sample shape:', sobol6_X.shape)
+
+def run_model_six(sample, T_cool):
+    Y = []
+    for row in sample:
+        inputs = base.copy()
+        inputs['T_cool'] = T_cool
+        for name, value in zip(uncertain_names, row):
+            inputs[name] = value
+        X, T = cstr_steady_state(**inputs)
+        Y.append(X)
+    return np.array(Y)
+
+Si6 = {}
+for Tc in [325.0, 350.0, 373.0]:
+    Y6 = run_model_six(sobol6_X, Tc)
+    Si6[Tc] = sobol_analyze.analyze(
+        problem6, Y6, calc_second_order=False, seed=2026
+    )
+
+print(f"{'input':10s} {'325 K':>10s} {'350 K':>10s} {'373 K':>10s}")
+for i, name in enumerate(uncertain_names):
+    print(f"{name:10s} "
+          f"{Si6[325.0]['ST'][i]:10.3f} "
+          f"{Si6[350.0]['ST'][i]:10.3f} "
+          f"{Si6[373.0]['ST'][i]:10.3f}")
 
 # %% [markdown]
 # **(b)** Which property would you prioritize for measurement with cold coolant? With coolant
@@ -554,7 +592,7 @@ print(f'absolute difference = {diff[k]:.4f}')
 # give the lowest measurement priority across these three settings?
 
 # %% [markdown]
-# **Answer:**
+# **Answer:**  With cold coolant (325 K) the reactor is kinetically limited, so log10_A and Ea dominate (ST ≈ 0.63–0.64) — the rate, not the equilibrium, controls conversion. Near boiling (373 K) kinetics are fast enough that equilibrium takes over, so dH becomes dominant (ST = 0.60) with dS second (0.16), because for this exothermic reaction the equilibrium conversion falls as temperature rises and how far it falls depends on dH and dS. Measure log10_A and Ea if you will run cold, dH (and secondarily dS) if you will run hot. rho_cp has the lowest ST at all three settings (0.014–0.023), so it is the lowest measurement priority.
 
 # %% [markdown]
 # **(c)** Would you run the reactor at the coolant temperature that gave the highest conversion
@@ -563,7 +601,7 @@ print(f'absolute difference = {diff[k]:.4f}')
 # the coolant temperature 10 K from that optimum.
 
 # %% [markdown]
-# **Answer:**
+# **Answer:**    I would not run at 367 K. It is only 6 K below the 373 K boiling point, so the single-phase, constant-U assumption is nearly invalid, and the optimum sits at a maximum where small parameter errors can flip the reactor to a different steady state. Dropping the coolant 10 K costs only 1.3 percentage points of conversion (0.732 to about 0.719), a cheap margin of safety.
 
 # %% [markdown]
 # ---

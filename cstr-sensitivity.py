@@ -5,9 +5,9 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.5
+#       jupytext_version: 1.19.7
 #   kernelspec:
-#     display_name: Python 3
+#     display_name: Python 3 (ipykernel)
 #     language: python
 #     name: python3
 # ---
@@ -211,9 +211,41 @@ print(f'Base case: X = {X0:.3f}, T = {T0:.1f} K')
 # the conversion rise and then fall?
 
 # %%
+T_cools = np.arange(320.0,401.0,1.0)
+Xs = []
+Ts = []
+
+for Tc in T_cools:
+    X, T = cstr_steady_state(**dict(base, T_cool=float(Tc)))
+    Xs.append(X)
+    Ts.append(T)
+Xs = np.array(Xs)
+Ts = np.array(Ts)
+
+##figure
+fig, ax1 = plt.subplots()
+ax1.plot(T_cools, Xs, 'b-', label='conversion X')
+ax1.set_xlabel('coolant temperature $T_{cool}$ (K)')
+ax1.set_ylabel('conversion X', color='b')
+ax1.axvline(373.0, color='k', linestyle='--', label='water boils at 1 atm')
+ax1.axvspan(373.0, 400.0, color='gray', alpha=0.2)
+ax1.text(386.5, Xs.min() + 0.08*(Xs.max()-Xs.min()),
+         'model\nextrapolation', ha='center')
+ax2 = ax1.twinx()
+ax2.plot(T_cools, Ts, 'r-', label='reactor T')
+ax2.set_ylabel('reactor temperature T (K)', color='r')
+
+plt.title('CSTR vs coolant temperature')
+plt.show()
+
+##### opt coolant temp
+mask = T_cools <= 373.0
+i_opt = np.where(mask)[0][np.argmax(Xs[mask])]
+print(f'Best T_cool <= 373 K: {T_cools[i_opt]:.0f} K')
+print(f'X = {Xs[i_opt]:.3f}, T = {Ts[i_opt]:.1f} K')
 
 # %% [markdown]
-# **Answer:**
+# **Answer:** The conversion first rises as T_cool increases because the reactor warms up, then the Err rate increases, and the rxn gets closer to equilibrium in the available residence time in reactor. At higher reactor temps the exotherm rxn is less favored at equilib, so the equilib conversion fails. The highest conversion at or below 373K is at 367 K, giving X = 0.732
 
 # %% [markdown]
 # **(c)** The available cooling water can be as cold as 320 K. Explain why the upper end of
@@ -222,7 +254,7 @@ print(f'Base case: X = {X0:.3f}, T = {T0:.1f} K')
 # convenient way to express that uncertainty?
 
 # %% [markdown]
-# **Answer:**
+# **Answer:**  the upper end of T_cool range, 373K is the normal boiling point of wter at s.t.p. the model assumed liquid coolant with a honstant heat transfer coefficient and no boiling. above 373K water in the jacket would boil, two phase heat transfer and vapor formation would change the real behavior and the model numbers at those higher points would be less accurate than the rest. log10_A moving by +0.3 doubles A, moving by -0.3 halves A. A log scale is convenient because pre exponential factors are unceratin over orders of magnitude and equal changes on a log scale correspond to equal multiplicative factors
 
 # %% [markdown]
 # ## Task 2. Running the model on a sample, and local sensitivities

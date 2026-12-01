@@ -418,7 +418,23 @@ plt.show()
 # %%
 from SALib.analyze import sobol as sobol_analyze
 
-# your code here
+N = 1024
+sobol_X = sobol_sample.sample(problem, N, calc_second_order=True, seed=2026)
+print('Sobol sample shape:', sobol_X.shape)
+
+sobol_Y, sobol_T = run_model(sobol_X)
+
+Si = sobol_analyze.analyze(
+    problem, sobol_Y, calc_second_order=True, seed=2026
+)
+
+order = np.argsort(Si['ST'])[::-1]
+print(f"{'input':10s} {'S1':>8s} {'ST':>8s} {'ST_conf':>10s} {'approx 95% interval':>25s}")
+for i in order:
+    name = problem['names'][i]
+    print(f"{name:10s} {Si['S1'][i]:8.3f} {Si['ST'][i]:8.3f} "
+          f"{Si['ST_conf'][i]:10.3f}   [{Si['ST'][i]-Si['ST_conf'][i]:.3f}, "
+          f"{Si['ST'][i]+Si['ST_conf'][i]:.3f}]")
 
 
 # %% [markdown]
@@ -434,9 +450,26 @@ from SALib.analyze import sobol as sobol_analyze
 #    What physical reason could make those two inputs interact?
 
 # %%
+S2 = Si['S2']
+S2_conf = Si['S2_conf']
+
+upper = np.triu(S2, k=1)
+i2, j2 = np.unravel_index(np.nanargmax(upper), upper.shape)
+
+print('Largest second-order index:')
+print(problem['names'][i2], problem['names'][j2])
+print(f"S2 = {S2[i2, j2]:.4f} ± {S2_conf[i2, j2]:.4f}")
+print(f"Interval: [{S2[i2,j2]-S2_conf[i2,j2]:.4f}, {S2[i2,j2]+S2_conf[i2,j2]:.4f}]")
 
 # %% [markdown]
-# **Answer:**
+# **Answer:** 
+# 1)  Rank by ST: T_cool, T_feed, Ea, log10_A, tau, dH, C_feed, U, area, dS, rho_cp, W_stir. Morris got the top five right (T_cool, tau, T_feed, log10_A, Ea), so 1300 runs were enough to identify what matters. But Morris overrated dH (mu* 0.228 vs ST 0.082) and dS (0.100 vs 0.017) ; its one-at-a-time linear steps can't distinguish a real effect from one that averages out, so Sobol is needed to set final rankings.
+#
+# 2)  The biggest gap between ST and S1 is T_cool (0.465 vs 0.248, gap 0.217). That means most of T_cool's influence comes through interactions with other inputs, not from its own average effect. Physically, T_cool sets where on the ignition/extinction curve the reactor sits, so its effect depends strongly on the other thermal parameters (U, area, dH, T_feed) ; a signature of the maximum in the Task 1(b) plot.
+#
+# 3)  Local and global disagree most on T_cool. Locally S_local = +0.26 (near zero) because the base case (365 K) sits within 2 K of the conversion optimum (367 K), where ∂X/∂T_cool = 0 by definition. Globally ST = 0.465, the largest of any input, because the full 320–373 K range sweeps across the optimum and the curve rises and falls strongly. The Task 1(b) plot shows exactly this: a flat top with steep sides.
+#
+# 4)  The largest second-order index is dH–tau at S2 = 0.0268 ± 0.0339, and the 95% interval includes zero ; so the pair is not statistically distinguishable from zero, and this interaction is only a point estimate. The physical reason it would interact if real: dH sets heat released per mole reacted and tau sets how much reaction happens in the tank, so heat release scales with roughly dH × X(tau). With short tau little A reacts and dH barely matters; with long tau it drives the reactor up the ignition curve. That coupling is exactly what a nonzero dH–tau S2 would represent.
 
 # %% [markdown]
 # ## Task 5. Can we fix the least influential inputs?

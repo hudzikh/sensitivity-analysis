@@ -375,11 +375,31 @@ from SALib.sample import morris as morris_sample
 from SALib.analyze import morris as morris_analyze
 from SALib.plotting import morris as morris_plot
 
-# your code here
+morris_X = morris_sample.sample(problem, 100, num_levels=4, seed = 67)
+print('morris sample shape:', morris_X.shape)
+print('morris model runs:', morris_X.shape[0])
+
+morris_Y, morris_T = run_model(morris_X)
+
+Si_m = morris_analyze.analyze(
+    problem, morris_X, morris_Y, num_levels=4, seed=67)
+
+print(f"{'input':10s} {'mu':>8s} {'mu*':>8s} {'sigma':>8s}")
+for i, name in enumerate(problem['names']):
+    print(f"{name:10s} {Si_m['mu'][i]:8.3f} {Si_m['mu_star'][i]:8.3f} {Si_m['sigma'][i]:8.3f}")
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+
+morris_plot.horizontal_bar_plot(ax1, Si_m, {})
+morris_plot.covariance_plot(ax2, Si_m, {})
+
+plt.tight_layout()
+plt.show()
+
 
 
 # %% [markdown]
-# **Answer:**
+# **Answer:** T_cool, tau, T_feed, log10_A and Ea rank highest by mu, so keep those varying; W_stir, rho_cp, U, C_feed and area have mu below 0.09 and are candidates for fixing. T_cool, T_feed, tau, log10_A, Ea and area all have sigma larger than mu*, meaning their effects are non-monotone or interaction-heavy across the ranges rather than simple one-direction trends.
 
 # %% [markdown]
 # ## Task 4. Sobol indices

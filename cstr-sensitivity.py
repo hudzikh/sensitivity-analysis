@@ -284,15 +284,32 @@ print(f'First row: X = {X_first:.3f}, T = {T_first:.1f} K')
 
 # %%
 def run_model(sample):
-    """Return one conversion and reactor temperature per row."""
-    # Loop over the rows, call the model, and collect its two outputs.
-    # Return the two collections as NumPy arrays.
+    Xs = []
+    Ts = []
+    for row in sample:
+        X, T = cstr_steady_state(*row)
+        Xs.append(X)
+        Ts.append(T)
+    return np.array(Xs), np.array(Ts)
 
+# first 5
+X_test, T_test = run_model(test_sample[:5])
+print('X_test =', X_test)
+print('T_test =', T_test)
+print(f'First row check: X = {X_test[0]:.3f}, T = {T_test[0]:.1f} K')
 
-# Test the first five rows and time the first 1000 here.
+# first 1000
+start = time.perf_counter()
+X_1000, T_1000 = run_model(test_sample[:1000])
+elapsed = time.perf_counter() - start
+print(f'Time for 1000 runs: {elapsed:.3f} s')
+print(f'Estimated 10,000 runs: {10*elapsed:.1f} s')
+print(f'Estimated 100,000 runs: {100*elapsed:.1f} s')
 
 # %% [markdown]
-# **Answer:**
+# **Answer:**    the timimg scales linearly with the number of rows because each row is an independant call to the same model.   Time for 1000 runs: 0.263 s
+# Estimated 10,000 runs: 2.6 s
+# Estimated 100,000 runs: 26.3 s 
 
 # %% [markdown]
 # **(b) Local sensitivity.** At the base case, compute the normalised local sensitivity
@@ -312,9 +329,31 @@ def run_model(sample):
 # this measure? What does it say about `T_cool`?
 
 # %%
+delta = 0.01
+local_sens = []
+
+for name in problem['names']:
+    hi = base.copy()
+    lo = base.copy()
+    hi[name] = base[name] * (1.0 + delta)
+    lo[name] = base[name] * (1.0 - delta)
+
+    X_hi, _ = cstr_steady_state(**hi)
+    X_lo, _ = cstr_steady_state(**lo)
+
+    S_local = (np.log(X_hi) - np.log(X_lo)) / (2.0 * delta)
+    local_sens.append((name, S_local))
+
+local_sens.sort(key=lambda item: abs(item[1]), reverse=True)
+
+print(f"{'input':10s} {'S_local':>10s}")
+for name, S in local_sens:
+    print(f'{name:10s} {S:10.3f}')
 
 # %% [markdown]
-# **Answer:**
+# **Answer:** Ea (|S| = 3.53), dH (2.93), log10_A (2.84) and dS (2.64) dominate — they enter the rate and equilibrium constants exponentially, so 1% changes give few-% changes in X. Signs check out: Ea down, log10_A up, dH up (more exothermic >hotter >faster), dS down (lower K).
+#
+# T_cool is ~0 (+0.26) because the base case (365 K) sits within 2 K of the optimum from Task 1(b) (367 K). At a maximum the derivative is zero, so a local sensitivity can't see its importance — that's the gap global sensitivity will catch. Heat-transfer inputs and W_stir are inert locally (|S| ≤ 0.04) since the reactor is kinetically limited at the base case.
 
 # %% [markdown]
 # ## Task 3. Morris screening

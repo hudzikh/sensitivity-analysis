@@ -493,9 +493,39 @@ print(f"Interval: [{S2[i2,j2]-S2_conf[i2,j2]:.4f}, {S2[i2,j2]+S2_conf[i2,j2]:.4f
 #    reduced model?
 
 # %%
+fixed_idx = [i for i, name in enumerate(problem['names']) if Si['ST'][i] < 0.03]
+fixed_names = [problem['names'][i] for i in fixed_idx]
+print('Fixed inputs:', fixed_names)
+
+reduced = sobol_X.copy()
+for i in fixed_idx:
+    reduced[:, i] = base[problem['names'][i]]
+
+X_red, T_red = run_model(reduced)
+X_full = sobol_Y
+
+plt.figure()
+plt.scatter(X_full, X_red, s=5)
+plt.plot([0, 1], [0, 1], 'r--')
+plt.xlabel('full-model conversion')
+plt.ylabel('reduced-model conversion')
+plt.title('Factor fixing check')
+plt.show()
+
+score = 1.0 - np.sum((X_full - X_red)**2) / np.sum((X_full - X_full.mean())**2)
+check = 1.0 - np.sum(Si['ST'][fixed_idx])
+print(f'Agreement score = {score:.4f}')
+print(f'1 - sum(ST_fixed) = {check:.4f}')
+
+diff = np.abs(X_full - X_red)
+k = np.argmax(diff)
+print(f'Largest difference row: {k}')
+print(f'X_full = {X_full[k]:.4f}')
+print(f'X_reduced = {X_red[k]:.4f}')
+print(f'absolute difference = {diff[k]:.4f}')
 
 # %% [markdown]
-# **Answer:**
+# **Answer:**  The five inputs with ST < 0.03 (U, area, dS, rho_cp, W_stir) give an agreement score of 0.917, close to 1 − sum(ST_fixed) = 0.910, so on average the reduced model captures ~92% of the conversion variance. Row 13395 is the exception: full model X = 0.033 vs reduced X = 0.827, because fixing U and area pins the heat-removal curve so the model settles on the ignited branch while the full model stays extinguished. Trust the reduced model away from the ignition/extinction boundary; near it, the fixed inputs decide which steady state is chosen and the reduced model can be off by almost the whole range.
 
 # %% [markdown]
 # ## Task 6. What should you measure better? It depends how you run the reactor
